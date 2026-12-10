@@ -120,34 +120,42 @@ flowchart LR
     U["Пользователь"]
     FE["Frontend: React + TypeScript"]
     subgraph BE["Backend"]
-        GO["Go Service"]
-        subgraph PY["Python Simulation Service"]
-            GS["gRPC Server"]
-            ENG["Движок симуляции и модельное время"]
-            MDP["Методы MDP и базовые стратегии"]
-            CA["Cooperative A*"]
-            MET["Метрики и статистический анализ"]
-            REP["Модуль доступа к БД"]
-            GS <--> ENG
-            ENG <--> MDP
-            ENG <--> CA
-            ENG --> MET
-            MET -->|"Итоги расчёта"| GS
-            GS <--> REP
-        end
-        GO <-->|"gRPC: команды и состояния"| GS
+        GO["Go Service<br/>API, WebSocket и координация запусков"]
+        PY["Python Simulation Service<br/>Модель, алгоритмы и аналитика"]
+        GO <-->|"gRPC"| PY
     end
     DB[("PostgreSQL")]
     U <--> FE
-    FE <-->|"REST API"| GO
-    GO -->|"WebSocket: состояния"| FE
-    GO -->|"Запись: конфигурации, параметры, статусы"| DB
-    DB -->|"Чтение: входные данные, статусы, результаты, метрики"| GO
-    DB -->|"Чтение: конфигурации, параметры, статусы"| REP
-    REP -->|"Запись: результаты, метрики, статистика"| DB
+    FE <-->|"REST API и WebSocket"| GO
+    GO <--> DB
+    PY <--> DB
 ```
 
 Это проектная схема, а не описание уже развёрнутой системы.
+
+## Внутренняя архитектура Python-сервиса
+
+Отдельная схема раскрывает модули Python Simulation Service:
+
+```mermaid
+flowchart TB
+    subgraph PY["Python Simulation Service"]
+        GS["gRPC Server"]
+        ENG["Движок симуляции и модельное время"]
+        MDP["Методы MDP и базовые стратегии"]
+        CA["Cooperative A*"]
+        MET["Метрики и статистический анализ"]
+        REP["Модуль доступа к БД"]
+        GS <--> ENG
+        ENG <--> MDP
+        ENG <--> CA
+        ENG --> MET
+        MET -->|"Итоги расчёта"| GS
+        GS <--> REP
+    end
+    DB[("PostgreSQL")]
+    REP <--> DB
+```
 
 Итоги из вычислительной части передаются gRPC-обработчику как данные и сохраняются через инфраструктурный адаптер; стрелки не означают SQL-вызовов из математических модулей.
 
