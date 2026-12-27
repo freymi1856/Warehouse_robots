@@ -8,7 +8,7 @@
 
 **Целевая архитектура.** Внутри Python-сервиса планируются полноценная математическая модель, стратегии на основе MDP, Cooperative A* и сбор метрик. Внешние границы сервисов сохраняются. Детализация модулей и будущего контракта gRPC остаётся проектной.
 
-**Визуализация.** Для двумерной отрисовки склада, роботов и маршрутов во Frontend выбран PixiJS с WebGL. Прототип пока использует CSS Grid. Математическая модель, модельное время и алгоритмы остаются в Python.
+**Визуализация.** Для двумерной отрисовки склада, роботов и маршрутов во Frontend выбран PixiJS с WebGL. В прототипе используется CSS Grid, PixiJS пока не подключён. Математическая модель, модельное время и алгоритмы остаются в Python.
 
 ## Общая схема приложения
 
@@ -18,26 +18,27 @@
 ---
 config:
   flowchart:
-    nodeSpacing: 24
+    nodeSpacing: 22
     rankSpacing: 26
-    padding: 12
+    padding: 10
     subGraphTitleMargin:
       top: 4
       bottom: 14
 ---
-flowchart TB
-    U["Пользователь"]
-    FE["Frontend"]
-    subgraph BE["Backend"]
-        GO["Go Service"]
-        PY["Python Service"]
-        GO <-->|"gRPC"| PY
+flowchart LR
+    U["Пользователь<br/>Браузер"]
+    FE["Frontend — контейнер<br/>React + TypeScript, Nginx<br/>Цель: PixiJS + WebGL"]
+    subgraph BE["Backend — логический блок"]
+        GO["Go Service — контейнер<br/>API и запуск симуляций"]
+        PY["Python Service — контейнер<br/>Модель и алгоритмы"]
+        GO <-->|gRPC| PY
     end
-    DB[("PostgreSQL")]
+    DB[("PostgreSQL<br/>Контейнер")]
+
     U <--> FE
-    FE <-->|"REST API · WebSocket"| GO
-    GO <-->|"SQL"| DB
-    DB <-->|"SQL"| PY
+    FE <-->|"REST API / WebSocket"| GO
+    GO <-->|SQL| DB
+    PY <-->|SQL| DB
 ```
 
 | Соединение | Какие данные передаются в прототипе |
@@ -83,20 +84,26 @@ Python Simulation Service — **один сервис в одном контей
 ---
 config:
   flowchart:
-    nodeSpacing: 12
-    rankSpacing: 16
-    padding: 8
+    nodeSpacing: 16
+    rankSpacing: 18
+    padding: 10
+    subGraphTitleMargin:
+      top: 4
+      bottom: 12
 ---
 flowchart LR
-    subgraph PY["Python Simulation Service · один Docker-контейнер"]
+    GO["Go Service"]
+    subgraph PY["Python Simulation Service — один Docker-контейнер"]
         RPC["gRPC-обработчик"]
-        REPO["Repository (psycopg)"]
-        CORE["Ядро симуляции<br/>Модель склада<br/>Принятие решений (MDP и базовые стратегии)<br/>Маршрутизация (Cooperative A*)<br/>Сбор метрик"]
-        RPC <--> CORE
-        RPC <--> REPO
+        CORE["Ядро симуляции<br/>Управление модельным временем<br/>• Модель склада<br/>• Решения: MDP, Greedy и др.<br/>• Маршруты: Cooperative A*<br/>• Сбор метрик"]
+        REPO["Repository (psycopg)<br/>Читает конфигурации<br/>Сохраняет результаты"]
+        RPC <-->|"Данные и состояния"| CORE
+        RPC <-->|"Чтение и запись"| REPO
     end
     DB[("PostgreSQL")]
-    REPO <-->|"SQL"| DB
+
+    GO <-->|gRPC| RPC
+    REPO <-->|SQL| DB
 ```
 
 ## Сценарий выполнения симуляции в Python
