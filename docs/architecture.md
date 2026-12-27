@@ -17,6 +17,7 @@
 ```mermaid
 ---
 config:
+  htmlLabels: false
   flowchart:
     nodeSpacing: 22
     rankSpacing: 26
@@ -27,16 +28,16 @@ config:
 ---
 flowchart LR
     U["Пользователь<br/>Браузер"]
-    FE["Frontend — контейнер<br/>React + TypeScript, Nginx<br/>Цель: PixiJS + WebGL"]
+    FE["Frontend<br/>Контейнер<br/>React · Nginx"]
     subgraph BE["Backend — логический блок"]
-        GO["Go Service — контейнер<br/>API и запуск симуляций"]
-        PY["Python Service — контейнер<br/>Модель и алгоритмы"]
+        GO["Go Service<br/>Контейнер<br/>API и запуск"]
+        PY["Python Service<br/>Контейнер<br/>Расчёт модели"]
         GO <-->|gRPC| PY
     end
     DB[("PostgreSQL<br/>Контейнер")]
 
     U <--> FE
-    FE <-->|"REST API / WebSocket"| GO
+    FE <-->|"REST API<br/>WebSocket"| GO
     GO <-->|SQL| DB
     PY <-->|SQL| DB
 ```
@@ -83,10 +84,12 @@ Python Simulation Service — **один сервис в одном контей
 ```mermaid
 ---
 config:
+  htmlLabels: false
   flowchart:
     nodeSpacing: 16
     rankSpacing: 18
     padding: 10
+    wrappingWidth: 340
     subGraphTitleMargin:
       top: 4
       bottom: 12
@@ -95,7 +98,7 @@ flowchart LR
     GO["Go Service"]
     subgraph PY["Python Simulation Service — один Docker-контейнер"]
         RPC["gRPC-обработчик"]
-        CORE["Ядро симуляции<br/>Управление модельным временем<br/>• Модель склада<br/>• Решения: MDP, Greedy и др.<br/>• Маршруты: Cooperative A*<br/>• Сбор метрик"]
+        CORE["Ядро симуляции<br/>Управление модельным временем<br/>Модель склада<br/>Решения: MDP, Greedy и другие стратегии<br/>Маршруты: Cooperative A*<br/>Сбор метрик"]
         REPO["Repository (psycopg)<br/>Читает конфигурации<br/>Сохраняет результаты"]
         RPC <-->|"Данные и состояния"| CORE
         RPC <-->|"Чтение и запись"| REPO
@@ -109,6 +112,30 @@ flowchart LR
 ## Сценарий выполнения симуляции в Python
 
 Диаграмма показывает целевой сценарий от загрузки конфигурации до сохранения результата. В прототипе [server.py](../backend/simulation/server.py) связывает [model.py](../backend/simulation/model.py), который выполняет движение по заданному маршруту, с [infrastructure.py](../backend/simulation/infrastructure.py), который читает склад и записывает итог.
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  flowchart:
+    rankSpacing: 18
+    padding: 10
+    wrappingWidth: 300
+---
+flowchart TB
+    START["Запуск через Go"] --> LOAD["Загрузка конфигурации из PostgreSQL"]
+    LOAD --> DECIDE["Решения при необходимости<br/>MDP или базовая стратегия"]
+    DECIDE --> ROUTE["Планирование или перепланирование<br/>при необходимости · Cooperative A*"]
+    ROUTE --> STEP["Обновление состояния роботов<br/>и модельного времени"]
+    STEP --> METRICS["Сбор метрик и передача состояния в Go"]
+    METRICS --> DONE{"Завершение или<br/>штатная остановка?"}
+    DONE -->|"Нет · следующий шаг"| DECIDE
+    DONE -->|"Да"| SAVE["Сохранение результатов<br/>и метрик в PostgreSQL"]
+    SAVE -->|"Успешно"| NOTIFY["Уведомление Go о завершении"]
+```
+
+<details>
+<summary>Подробная диаграмма взаимодействия модулей</summary>
 
 ```mermaid
 ---
@@ -159,6 +186,8 @@ sequenceDiagram
     Repo-->>RPC: Запись подтверждена
     RPC-->>Go: gRPC · итоговое событие
 ```
+
+</details>
 
 Модель управляет временем и состоянием роботов. Стратегия выбирает назначения и цели, Cooperative A* согласует маршруты, а сборщик метрик обрабатывает события шага. Модель передаёт снимки обработчику и получает сводные показатели для итогового результата. SQL сосредоточен в репозитории, поэтому вычислительную часть можно запускать отдельно от PostgreSQL, gRPC и визуализации.
 
