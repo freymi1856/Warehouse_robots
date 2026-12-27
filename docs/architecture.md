@@ -74,7 +74,29 @@ flowchart LR
 
 Python Simulation Service — **один сервис в одном контейнере**. Внутренние участники схемы — программные модули, которые вызывают друг друга и обмениваются объектами в памяти. gRPC-обработчик связывается с Go, а внутренний модуль `Repository (psycopg)` подключается к PostgreSQL в отдельном контейнере.
 
-В прототипе [server.py](../backend/simulation/server.py) обрабатывает команды gRPC и связывает [model.py](../backend/simulation/model.py), демонстрирующий заданный маршрут, с [infrastructure.py](../backend/simulation/infrastructure.py), который читает склад и записывает итог. MDP, Cooperative A* и отдельный сборщик метрик показаны ниже как часть **целевой** системы.
+На структурной схеме показан целевой состав модулей Python-сервиса.
+
+```mermaid
+flowchart TB
+    subgraph PY["Python Simulation Service · программные модули одного Docker-контейнера"]
+        RPC["gRPC-обработчик"]
+        REPO["Repository (psycopg)"]
+        subgraph CORE["Ядро симуляции"]
+            WAREHOUSE["Модель склада"]
+            DECISION["Принятие решений<br/>MDP и базовые стратегии"]
+            ROUTE["Маршрутизация<br/>Cooperative A*"]
+            METRICS["Сбор метрик"]
+        end
+        RPC <--> CORE
+        RPC <--> REPO
+    end
+    DB[("PostgreSQL")]
+    REPO <-->|"SQL"| DB
+```
+
+## Сценарий выполнения симуляции в Python
+
+Диаграмма показывает целевой сценарий от загрузки конфигурации до сохранения результата. В прототипе [server.py](../backend/simulation/server.py) связывает [model.py](../backend/simulation/model.py), который выполняет движение по заданному маршруту, с [infrastructure.py](../backend/simulation/infrastructure.py), который читает склад и записывает итог.
 
 ```mermaid
 ---
