@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package warehouse.v1;
+option go_package = "warehouse-robots/backend/pb;pb";
+
+service SimulationService {
+  rpc RunSimulation(SimulationRequest) returns (stream SimulationState);
+  rpc StopSimulation(SimulationRequest) returns (StopReply);
+}
+
+message SimulationRequest {
+  int32 simulation_id = 1;
+}
+
+message SimulationState {
+  int32 simulation_id = 1;
+  int32 tick = 2;
+  int32 robot_id = 3;
+  int32 x = 4;
+  int32 y = 5;
+  string status = 6;
+}
+
+message StopReply {
+  bool accepted = 1;
+}
